@@ -1,15 +1,19 @@
 # arpa-tuner
 
 A free tuner for the Paraguayan harp, made to be easy for older players.
-It runs in the phone's browser. No account, no ads, and sound never leaves the phone.
+**Open it: https://likelystudying.github.io/arpa-tuner/**
+
+It runs in the web browser of a phone or laptop. Nothing to download or install, no account, no ads. Sound never leaves your device.
 
 It shows which string to pluck, says **Tighten**, **Loosen** or **Good**, and moves on by itself.
 
 ## Use it
 
-1. Open the page in Safari on the iPhone.
+1. Open the link above and allow the microphone when asked.
 2. In **Harp settings**, choose the key, the longest string (or pluck it and let the app listen), the number of strings and the colours. Save.
-3. Tap Share, then **Add to Home Screen**. Do this after saving, so the icon keeps the settings.
+3. Tap **Start tuning**.
+
+Optional on iPhone: tap Share, then **Add to Home Screen** for an icon. Do this after saving, so the icon keeps the settings.
 
 To set it up for someone else, use **Copy a link with these settings** and send them the link. Example:
 
