@@ -1,9 +1,9 @@
 import { buildStrings, cleanConfig, colorOf, locate, nearestLow, KEYS, LETTERS, LIMITS } from './harp.js';
-import { Listener } from './listener.js';
+import { Listener, toleranceFor } from './listener.js';
 import { pitchAny, rms } from './pitch.js';
 import { Audio } from './audio.js';
 import { LANGS, strings as words, guessLang, noteName } from './i18n.js';
-import { harpSVG, moveMark, stringAt, laceSVG } from './draw.js';
+import { harpSVG, moveMark, stringAt, laceSVG, dialSVG, setZone, moveNeedle } from './draw.js';
 
 const $ = (q) => document.querySelector(q);
 const app = $('#app');
@@ -121,9 +121,9 @@ function whereText() {
 function showTuning() {
   render(`<div class="tune"><div class="top"><b class="count"></b><button class="stop">${t.stop}</button></div>
     <div class="bar"><i></i></div><div class="harp">${harpSVG(harp, cfg)}</div>
-    <div class="which"><h2></h2><div class="hz"><div><span>${t.heard1}</span><b class="now-hz"></b></div><div><span class="goal"></span><b class="goal-hz"></b></div></div></div>
-    <div class="say"><div class="words" aria-live="polite"><svg class="sign" viewBox="0 0 60 60" aria-hidden="true"></svg><div class="word"></div><div class="sub"></div></div>
-      <div class="meter" aria-hidden="true"><i></i></div></div>
+    <div class="which"><h2></h2></div>
+    <div class="dial">${dialSVG(t)}</div>
+    <div class="say"><div class="lead"><svg class="sign" viewBox="0 0 60 60" aria-hidden="true"></svg><div class="word" aria-live="polite"></div></div><div class="sub"></div></div>
     <div class="row"><button class="back">${t.back}</button><button class="hear">${t.hear}</button><button class="next">${t.next}</button></div></div>`, {
     '.stop': () => { saveProgress(); showStart(); },
     '.back': () => goTo(queue ? prevInQueue() : at - 1),
@@ -137,6 +137,7 @@ function showTuning() {
 }
 
 const hz = (f) => `${f.toFixed(1)} Hz`;
+const centsText = (c) => { const n = Math.round(c); return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)} ${t.cents}`; };
 const prevInQueue = () => queue[Math.max(0, queue.indexOf(at) - 1)];
 
 function goTo(i) {
@@ -150,7 +151,8 @@ function goTo(i) {
   const h = $('.which h2');
   h.textContent = whereText();
   h.className = c || '';
-  $('.goal').textContent = `${t.goal} (${noteName(t, s)})`;
+  $('.dial .note').textContent = noteName(t, s);
+  setZone($('.dial'), toleranceFor(s.freq));
   $('.goal-hz').textContent = hz(s.freq);
   $('.back').disabled = queue ? queue.indexOf(at) <= 0 : at === 0;
   moveMark($('.harp svg'), cfg.n, at);
@@ -163,14 +165,13 @@ function show(s, word, sub, cents = null) {
   state = s;
   const box = $('.say');
   box.className = `say ${s}`;
+  $('.dial').className = `dial ${s}`;
   const w = $('.word');
   if (w.textContent !== word) { w.textContent = word; w.classList.toggle('long', word.length > (lang === 'ja' ? 5 : 9)); $('.sign').innerHTML = signFor(s); }
   if ($('.sub').textContent !== sub) $('.sub').textContent = sub;
   $('.now-hz').textContent = cents === null ? '–' : hz(harp[at].freq * 2 ** (cents / 1200));
-  // Gentle curve: the last few cents get most of the space.
-  const y = Math.sign(cents) * Math.min(1, Math.sqrt(Math.abs(cents) / 150));
-  const reach = ($('.meter').clientHeight - 40) / 2;
-  $('.meter i').style.transform = `translateY(${(-y * reach).toFixed(1)}px)`;
+  $('.dial .cents').textContent = cents === null ? '' : centsText(cents);
+  moveNeedle($('.dial'), cents);
 }
 
 function advice({ state: s, cents }) {

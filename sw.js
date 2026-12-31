@@ -1,5 +1,5 @@
 // Works without internet. Uses the newest version when online.
-const CACHE = 'arpa-3';
+const CACHE = 'arpa-4';
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-180.png',
   'fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'fonts/atkinson-hyperlegible-latin-700-normal.woff2',
   ...['app', 'audio', 'draw', 'harp', 'i18n', 'listener', 'pitch'].map((f) => `js/${f}.js`)];

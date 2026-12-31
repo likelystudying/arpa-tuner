@@ -69,3 +69,43 @@ export function laceSVG(n, filled) {
   return `<svg viewBox="0 0 320 320" aria-hidden="true"><g class="spokes">${spokes}
     <circle cx="160" cy="160" r="20"/><circle cx="160" cy="160" r="50"/><circle cx="160" cy="160" r="90"/><circle cx="160" cy="160" r="150"/></g>${web}</svg>`;
 }
+
+// The dial: 50 cents either side of the right note, green in the middle.
+const CX = 180, CY = 232, R = 200, SPAN = 48; // SPAN: degrees for 50 cents
+const at = (cents, r) => {
+  const a = ((cents / 50) * SPAN * Math.PI) / 180;
+  return `${f(CX + r * Math.sin(a))} ${f(CY - r * Math.cos(a))}`;
+};
+const band = (a, b, r1, r2) => {
+  const s = a < b ? 1 : 0;
+  return `M${at(a, r1)}A${r1} ${r1} 0 0 ${s} ${at(b, r1)}L${at(b, r2)}A${r2} ${r2} 0 0 ${1 - s} ${at(a, r2)}Z`;
+};
+
+export function dialSVG(t) {
+  let ticks = '', nums = '';
+  for (let c = -50; c <= 50; c += 10) {
+    ticks += `M${at(c, 184)}L${at(c, 200)}`;
+    const [x, y] = at(c, 213).split(' ');
+    nums += `<text x="${x}" y="${(+y + 5).toFixed(1)}">${c < 0 ? '−' + -c : c}</text>`;
+  }
+  return `<svg viewBox="0 0 360 188" aria-hidden="true">
+    <path class="track" d="${band(-50, 50, 184, 200)}"/><path class="zone"/><path class="tick" d="${ticks}"/>
+    <g class="nums">${nums}</g>
+    <g class="reading"><path class="wedge"/><path class="rim"/><path class="needle"/></g>
+    <text class="note" x="180" y="148"></text><text class="cents" x="180" y="176"></text>
+    <text class="lab" x="64" y="151">${t.heard1}</text><text class="val now-hz" x="64" y="177"></text>
+    <text class="lab" x="296" y="151">${t.goal}</text><text class="val goal-hz" x="296" y="177"></text>
+  </svg>`;
+}
+
+export function setZone(dial, tol) { dial.querySelector('.zone').setAttribute('d', band(-tol, tol, 184, 200)); }
+
+export function moveNeedle(dial, cents) {
+  const g = dial.querySelector('.reading');
+  g.style.display = cents === null ? 'none' : '';
+  if (cents === null) return;
+  const c = Math.max(-50, Math.min(50, cents)); // rests at the end when far off
+  g.querySelector('.wedge').setAttribute('d', band(0, c, 150, 184));
+  g.querySelector('.rim').setAttribute('d', band(0, c, 184, 200));
+  g.querySelector('.needle').setAttribute('d', `M${at(c, 148)}L${at(c, 200)}`);
+}
