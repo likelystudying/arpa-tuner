@@ -6,6 +6,7 @@ A free tuner for the Paraguayan harp, made to be easy for older players.
 It runs in the web browser of a phone or laptop. Nothing to download or install, no account, no ads. Sound never leaves your device.
 
 It shows which string to pluck, says **Tighten**, **Loosen** or **Good**, and moves on by itself.
+It also shows the frequency it hears next to the frequency the string should have.
 
 ## Use it
 

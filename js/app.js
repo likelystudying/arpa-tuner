@@ -121,7 +121,7 @@ function whereText() {
 function showTuning() {
   render(`<div class="tune"><div class="top"><b class="count"></b><button class="stop">${t.stop}</button></div>
     <div class="bar"><i></i></div><div class="harp">${harpSVG(harp, cfg)}</div>
-    <div class="which"><h2></h2><span></span></div>
+    <div class="which"><h2></h2><div class="hz"><div><span>${t.heard1}</span><b class="now-hz"></b></div><div><span class="goal"></span><b class="goal-hz"></b></div></div></div>
     <div class="say"><div class="words" aria-live="polite"><svg class="sign" viewBox="0 0 60 60" aria-hidden="true"></svg><div class="word"></div><div class="sub"></div></div>
       <div class="meter" aria-hidden="true"><i></i></div></div>
     <div class="row"><button class="back">${t.back}</button><button class="hear">${t.hear}</button><button class="next">${t.next}</button></div></div>`, {
@@ -136,6 +136,7 @@ function showTuning() {
   timer = setInterval(tick, 40);
 }
 
+const hz = (f) => `${f.toFixed(1)} Hz`;
 const prevInQueue = () => queue[Math.max(0, queue.indexOf(at) - 1)];
 
 function goTo(i) {
@@ -149,8 +150,8 @@ function goTo(i) {
   const h = $('.which h2');
   h.textContent = whereText();
   h.className = c || '';
-  const edge = at === 0 || at === cfg.n - 1;
-  $('.which span').textContent = edge && c ? `${noteName(t, s)} (${t.is[c].toLowerCase()})` : noteName(t, s);
+  $('.goal').textContent = `${t.goal} (${noteName(t, s)})`;
+  $('.goal-hz').textContent = hz(s.freq);
   $('.back').disabled = queue ? queue.indexOf(at) <= 0 : at === 0;
   moveMark($('.harp svg'), cfg.n, at);
   spoken = '';
@@ -158,13 +159,14 @@ function goTo(i) {
   saveProgress();
 }
 
-function show(s, word, sub, cents = 0) {
+function show(s, word, sub, cents = null) {
   state = s;
   const box = $('.say');
   box.className = `say ${s}`;
   const w = $('.word');
   if (w.textContent !== word) { w.textContent = word; w.classList.toggle('long', word.length > (lang === 'ja' ? 5 : 9)); $('.sign').innerHTML = signFor(s); }
   if ($('.sub').textContent !== sub) $('.sub').textContent = sub;
+  $('.now-hz').textContent = cents === null ? '–' : hz(harp[at].freq * 2 ** (cents / 1200));
   // Gentle curve: the last few cents get most of the space.
   const y = Math.sign(cents) * Math.min(1, Math.sqrt(Math.abs(cents) / 150));
   const reach = ($('.meter').clientHeight - 40) / 2;
@@ -192,14 +194,14 @@ function tick() {
     return;
   }
   heardAt = performance.now();
-  if (r.state === 'done') return finishString();
+  if (r.state === 'done') return finishString(r.cents);
   show(r.state, t[r.state], advice(r), r.cents);
   if (spoken !== r.state && r.state !== 'good') { spoken = r.state; say(t[r.state]); }
 }
 
-function finishString() {
+function finishString(cents) {
   tuned[at] = 1;
-  show('done', t.done, t.next1, 0);
+  show('done', t.done, t.next1, cents);
   $('.bar i').style.width = `${(100 * tuned.filter(Boolean).length) / cfg.n}%`;
   audio.chime();
   saveProgress();
