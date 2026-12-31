@@ -28,6 +28,15 @@ export class Audio {
     await resumed;
   }
 
+  // Sound only, no microphone. "playback" is also heard when the iPhone's
+  // silent switch is on.
+  async openOut() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iOS */ }
+    this.ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+    await this.ctx.resume();
+    return this.ctx;
+  }
+
   get live() { return this.stream?.getAudioTracks()[0]?.readyState === 'live'; }
   get running() { return this.live && this.ctx.state === 'running'; }
   get quiet() { return performance.now() < this.quietUntil; }

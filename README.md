@@ -8,6 +8,8 @@ It runs in the web browser of a phone or laptop. Nothing to download or install,
 It shows which string to pluck, says **Tighten**, **Loosen** or **Good**, and moves on by itself.
 A dial shows how far off the string is in cents, with the frequency heard and the frequency wanted.
 
+The **Metronome** tab has a steady click, large beat lights, tap to set the speed, and counts of 2, 3, 4 or 6. It does not use the microphone.
+
 ## Use it
 
 1. Open the link above and allow the microphone when asked.
@@ -44,6 +46,7 @@ The microphone needs HTTPS or localhost.
 - `js/pitch.js` finds the pitch, looking only near the expected note
 - `js/listener.js` turns pitch into advice and ignores strings that are still ringing
 - `js/harp.js` holds notes, keys and colours
+- `js/metronome.js` keeps the beat on the audio clock
 - `js/app.js` holds the screens
 
 Tested so far with simulated strings in desktop Chromium, not yet with a real harp or iPhone.

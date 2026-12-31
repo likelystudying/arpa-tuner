@@ -1,5 +1,6 @@
 import { buildStrings, cleanConfig, colorOf, locate, nearestLow, KEYS, LETTERS, LIMITS } from './harp.js';
 import { Listener, toleranceFor } from './listener.js';
+import { Metronome, Tapper, BPM, BEATS, clampBpm } from './metronome.js';
 import { pitchAny, rms } from './pitch.js';
 import { Audio } from './audio.js';
 import { LANGS, strings as words, guessLang, noteName } from './i18n.js';
@@ -62,16 +63,21 @@ function say(text) {
   speechSynthesis.speak(u);
 }
 
+// ---- tabs
+const tabs = (now) => `<nav class="tabs">${[['tuner', t.tuner], ['metro', t.metro]]
+  .map(([k, label]) => `<button class="tab-${k}" ${k === now ? 'aria-current="page"' : ''}>${label}</button>`).join('')}</nav>`;
+const tabClicks = { '.tab-tuner': () => showStart(), '.tab-metro': () => showMetronome() };
+
 // ---- start
 function showStart() {
   stop();
   loadProgress();
   const mid = at > 0 || tuned.some(Boolean);
-  render(`<div class="page"><div class="mid"><div class="lace">${laceSVG(cfg.n, mid ? tuned : Array(cfg.n).fill(1))}</div>
+  render(`<div class="page">${tabs('tuner')}<div class="mid"><div class="lace">${laceSVG(cfg.n, mid ? tuned : Array(cfg.n).fill(1))}</div>
     <h1>${t.title}</h1><p>${t.how}</p></div>
     <div class="stack"><button class="main go">${mid ? t.resume(at + 1) : t.start}</button>
     ${mid ? `<button class="wide over">${t.over}</button>` : ''}<button class="quiet set-b">${t.settings}</button></div></div>`, {
-    '.go': () => begin(),
+    ...tabClicks, '.go': () => begin(),
     '.over': () => { at = 0; tuned = Array(cfg.n).fill(0); begin(); },
     '.set-b': showSettings,
   });
@@ -103,6 +109,7 @@ const SIGN = {
 const signFor = (s) => SIGN[s === 'done' ? 'good' : s.startsWith('far') ? 'far' : s] || SIGN.wait;
 
 function stop() {
+  metro.stop(); cancelAnimationFrame(frame);
   clearInterval(timer); clearTimeout(advance); timer = advance = 0;
   wake?.release?.().catch(() => {}); wake = null;
   audio.close();
@@ -246,8 +253,78 @@ function showFinish() {
   });
 }
 
+// ---- metronome
+const metro = new Metronome(() => document.visibilityState !== 'visible');
+let frame = 0;
+
+function showMetronome() {
+  stop();
+  const saved = load('metronome');
+  if (saved) { metro.bpm = clampBpm(+saved.bpm || 80); metro.beats = BEATS.includes(saved.beats) ? saved.beats : 3; }
+  const tapper = new Tapper();
+  render(`<div class="page metro">${tabs('metro')}
+    <div class="beats" aria-hidden="true"></div>
+    <div class="tempo"><button class="slow"><b>−</b>${t.slower}</button><div><output></output><span>${t.bpm}</span></div><button class="fast"><b>+</b>${t.faster}</button></div>
+    <input type="range" min="${BPM.min}" max="${BPM.max}" aria-label="${t.speed}">
+    <button class="wide tap">${t.tap}</button>
+    <section><h2>${t.group}</h2><div class="group">${BEATS.map((n) => `<button data-n="${n}">${n}</button>`).join('')}</div></section>
+    <button class="main play"></button></div>`, { ...tabClicks, '.play': toggle, '[data-n]': (e) => { metro.setBeats(+e.currentTarget.dataset.n); lights(); keep(); } });
+
+  const keep = () => store('metronome', { bpm: metro.bpm, beats: metro.beats });
+  function setBpm(v) {
+    metro.bpm = clampBpm(v);
+    $('output').textContent = metro.bpm;
+    $('.metro input').value = metro.bpm;
+    keep();
+  }
+  function lights() {
+    $('.beats').innerHTML = Array.from({ length: metro.beats }, (_, i) => `<i>${i + 1}</i>`).join('');
+    app.querySelectorAll('[data-n]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.n === metro.beats));
+  }
+  function label() {
+    $('.play').textContent = metro.on ? t.mStop : t.mStart;
+    $('.play').classList.toggle('stop-now', metro.on);
+  }
+  function draw() {
+    const b = metro.due();
+    if (b !== null) app.querySelectorAll('.beats i').forEach((el, i) => el.classList.toggle('on', i === b));
+    frame = requestAnimationFrame(draw);
+  }
+  async function toggle() {
+    if (metro.on) { stop(); lights(); return label(); }
+    if (busy) return;
+    busy = true;
+    try {
+      const ctx = await audio.openOut();
+      if (!$('.metro')) return; // left the tab meanwhile
+      metro.start(ctx); label(); draw(); keepAwake();
+    } finally { busy = false; }
+  }
+
+  // Hold − or + to keep going.
+  for (const [q, d] of [['.slow', -1], ['.fast', 1]]) {
+    let hold = 0;
+    const el = $(q), end = () => { clearTimeout(hold); hold = 0; };
+    const go = (wait) => { setBpm(metro.bpm + d); hold = setTimeout(go, wait, 90); };
+    el.addEventListener('pointerdown', (e) => { if (e.button === 0) { end(); go(450); } });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) el.addEventListener(ev, end);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('click', (e) => { if (e.detail === 0) setBpm(metro.bpm + d); }); // keyboard, VoiceOver
+  }
+  const tap = () => { const v = tapper.tap(performance.now()); $('.tap').textContent = t.tapMore; if (v) setBpm(v); clearTimeout(tap.t); tap.t = setTimeout(() => { if ($('.tap')) $('.tap').textContent = t.tap; }, 2200); };
+  $('.tap').addEventListener('pointerdown', tap);
+  $('.tap').addEventListener('click', (e) => { if (e.detail === 0) tap(); });
+  $('.metro input').addEventListener('input', (e) => setBpm(+e.target.value));
+  setBpm(metro.bpm); lights(); label();
+}
+document.addEventListener('visibilitychange', async () => {
+  if (!metro.on) return;
+  metro.tick(); // queue ahead right away when the page is hidden
+  if (document.visibilityState === 'visible') { try { await audio.ctx.resume(); keepAwake(); } catch { /* Stop and Start again */ } }
+});
+
 // ---- settings
-function showSettings() {
+function showSettings(_, first = false) {
   stop();
   const d = { ...cfg };
   let l = lang, hint = '', earTimer = 0;
@@ -261,7 +338,7 @@ function showSettings() {
     document.documentElement.lang = l;
     const s = buildStrings(d), y = scrollY;
     const colour = [...s.slice(0, 7)].sort((a, b) => LETTERS.indexOf(a.letter) - LETTERS.indexOf(b.letter)).map((x) => [x.letter, noteName(t, x)]);
-    render(`<div class="set"><div><h1>${t.setTitle}</h1><p class="note">${t.setIntro}</p></div>
+    render(`${first ? tabs('tuner') : ''}<div class="set"><div><h1>${t.setTitle}</h1><p class="note">${t.setIntro}</p></div>
       <section><h2>${t.sLang}</h2>${chips('lang', LANGS.map((x) => [x, words(x).lang]), l)}</section>
       <section><h2>${t.sKey}</h2>${chips('key', Object.keys(KEYS).map((k) => [k, t.major(noteName(t, { letter: k[0], acc: k[1] ? -1 : 0 }))]), d.key)}</section>
       <section><h2>${t.sLow}</h2>${step('low', noteName(t, s[0], 1))}<button class="wide ear">${hint || t.listen}</button></section>
@@ -271,6 +348,7 @@ function showSettings() {
       <section><h2>${t.sVoice}</h2>${chips('voice', [[1, t.on], [0, t.off]], d.voice)}</section>
       <section><h2>${t.sA4}</h2>${step('a4', d.a4)}</section>
       <div class="stack"><button class="main save">${t.save}</button><button class="wide copy">${t.copy}</button></div></div>`, {
+      ...(first ? { '.tab-metro': () => { endEar(); t = words(l); showMetronome(); } } : {}),
       '[data-k]': (e) => { const { k, v } = e.currentTarget.dataset; if (k === 'lang') l = v; else d[k] = k === 'voice' ? +v : v; hint = ''; endEar(); draw(); },
       '[data-step]': (e) => {
         const { step: k, d: dir } = e.currentTarget.dataset;
@@ -325,5 +403,5 @@ function showSettings() {
 
 const ready = readConfig();
 applyConfig();
-ready ? showStart() : showSettings();
+ready ? showStart() : showSettings(null, true);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
