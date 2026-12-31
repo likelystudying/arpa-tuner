@@ -18,7 +18,9 @@ Optional on iPhone: tap Share, then **Add to Home Screen** for an icon. Do this 
 
 To set it up for someone else, use **Copy a link with these settings** and send them the link. Example:
 
-    ?key=F&n=36&low=F1&red=C&blue=F&a4=440&voice=0&lang=es
+    ?key=F&n=38&low=A1&red=F&blue=C&a4=442&voice=0&lang=es
+
+These values are also the defaults.
 
 | Part | Meaning |
 |---|---|

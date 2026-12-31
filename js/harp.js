@@ -6,7 +6,7 @@ const SHARPS = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
 // Major keys by number of sharps (+) or flats (-).
 export const KEYS = { C: 0, G: 1, D: 2, A: 3, F: -1, Bb: -2, Eb: -3, Ab: -4 };
 
-export const DEFAULTS = { key: 'F', n: 36, low: 'F1', red: 'C', blue: 'F', a4: 440, voice: 0 };
+export const DEFAULTS = { key: 'F', n: 38, low: 'A1', red: 'F', blue: 'C', a4: 442, voice: 0 };
 export const LIMITS = { n: [20, 47], a4: [430, 450], octave: [1, 4] };
 
 export function accidental(letter, key) {

@@ -6,6 +6,7 @@ import { pitchAny } from '../js/pitch.js';
 import { pluck, noise, cents, join, mix } from './synth.mjs';
 
 const R = 48000;
+const HARP = { key: 'F', n: 36, low: 'F1', red: 'C', blue: 'F', a4: 440, voice: 0 };
 const silence = (s) => new Float32Array(s * R);
 // Plays audio through a Listener the way the app does, every 40 ms.
 function run(audio, freq, l = new Listener(freq)) {
@@ -19,15 +20,23 @@ function run(audio, freq, l = new Listener(freq)) {
   return out;
 }
 const play = (f, o = {}) => noise(join(silence(0.4), pluck(f, 2, R, { rollOff: 120, ...o })), 0.0006);
-const all = buildStrings({ ...DEFAULTS, n: 40 });
+const all = buildStrings({ ...HARP, n: 40 });
 
 test('string notes', () => {
-  const s = buildStrings(DEFAULTS);
+  const s = buildStrings(HARP);
   assert.equal(s.length, 36);
   assert.equal(s[0].letter + s[0].octave, 'F1');
   assert.equal(s[35].letter + s[35].octave, 'F6');
   assert.equal(s[3].acc, -1); // B flat in F major
-  assert.equal(Math.round(buildStrings({ ...DEFAULTS, key: 'C', low: 'A4' })[0].freq), 440);
+  assert.equal(Math.round(buildStrings({ ...HARP, key: 'C', low: 'A4' })[0].freq), 440);
+});
+
+test('default harp', () => {
+  const s = buildStrings(DEFAULTS);
+  assert.equal(s.length, 38);
+  assert.equal(s[0].letter + s[0].octave, 'A1');
+  assert.equal(s[0].freq, 55.25); // 442 / 8
+  assert.equal(s[37].letter + s[37].octave, 'C7');
 });
 
 test('every string reads the right offset within 1.5 cents', () => {
@@ -92,8 +101,8 @@ test('setup finds the longest string', () => {
 });
 
 test('locator and config', () => {
-  const s = buildStrings(DEFAULTS);
-  assert.deepEqual(locate(s, 0, DEFAULTS), { kind: 'is', color: 'blue' });
-  assert.deepEqual(locate(s, 6, DEFAULTS), { kind: 'after', color: 'red', k: 2 });
+  const s = buildStrings(HARP);
+  assert.deepEqual(locate(s, 0, HARP), { kind: 'is', color: 'blue' });
+  assert.deepEqual(locate(s, 6, HARP), { kind: 'after', color: 'red', k: 2 });
   assert.deepEqual(cleanConfig({ n: '999', key: 'x', low: 'Z9', a4: 'q' }), { ...DEFAULTS, n: 47 });
 });
